@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Physics Exam Prep</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+ :root {
+   --bg: var(--tg-theme-bg-color, #0f172a);
+   --sec-bg: var(--tg-theme-secondary-bg-color, #1e293b);
+   --text: var(--tg-theme-text-color, #f8fafc);
+   --hint: var(--tg-theme-hint-color, #94a3b8);
+   --btn: var(--tg-theme-button-color, #3b82f6);
+   --btn-text: var(--tg-theme-button-text-color, #ffffff);
+   --accent: #38bdf8;
+   --success: #22c55e;
+   --danger: #ef4444;
+ }
+ * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+ body { background-color: var(--bg); color: var(--text); padding: 16px; padding-bottom: 80px; }
+ .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+ .header h1 { font-size: 20px; font-weight: 700; }
+ .badge { background: var(--sec-bg); padding: 4px 10px; border-radius: 12px; font-size: 13px; color: var(--accent); font-weight: 600; }
+ 
+ .tabs { display: flex; gap: 8px; margin-bottom: 16px; background: var(--sec-bg); padding: 4px; border-radius: 12px; }
+ .tab { flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; color: var(--hint); transition: 0.2s; }
+ .tab.active { background: var(--btn); color: var(--btn-text); }
+
+ .card { background: var(--sec-bg); border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+ .q-num { font-size: 12px; color: var(--accent); font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }
+ .q-title { font-size: 16px; font-weight: 600; line-height: 1.4; margin-bottom: 10px; }
+ .formula-box { background: rgba(0,0,0,0.25); padding: 10px 12px; border-radius: 10px; font-family: 'Courier New', monospace; font-size: 14px; color: #e2e8f0; margin-bottom: 10px; border-left: 3px solid var(--accent); }
+ .answer-text { font-size: 14px; color: #cbd5e1; line-height: 1.5; }
+
+ .btn { width: 100%; background: var(--btn); color: var(--btn-text); border: none; padding: 12px; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+ .btn:active { opacity: 0.85; }
+ .btn-outline { background: transparent; border: 1px solid var(--hint); color: var(--text); }
+
+ /* Flashcard */
+ .flashcard { min-height: 220px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; cursor: pointer; perspective: 1000px; }
+ .flashcard-hint { font-size: 12px; color: var(--hint); margin-top: 16px; }
+
+ /* Quiz */
+ .option { background: rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; font-size: 14px; border: 1px solid transparent; }
+ .option.correct { background: rgba(34, 197, 94, 0.2); border-color: var(--success); }
+ .option.wrong { background: rgba(239, 68, 68, 0.2); border-color: var(--danger); }
+
+ /* Add Modal / Form */
+ textarea, input { width: 100%; background: rgba(0,0,0,0.2); border: 1px solid var(--hint); color: var(--text); padding: 10px; border-radius: 10px; margin-bottom: 10px; font-size: 14px; }
+ .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+ <h1>Физика: Экзамен</h1>
+ <div class="badge" id="progressBadge">Выучено: 0/0</div>
+</div>
+
+<div class="tabs">
+ <div class="tab active" onclick="switchTab('list')">Билеты</div>
+ <div class="tab" onclick="switchTab('cards')">Карточки</div>
+ <div class="tab" onclick="switchTab('quiz')">Тест</div>
+ <div class="tab" onclick="switchTab('manage')">+ Вопросы</div>
+</div>
+
+<!-- TAB 1: LIST -->
+<div id="tab-list"></div>
+
+<!-- TAB 2: FLASHCARDS -->
+<div id="tab-cards" class="hidden">
+ <div class="card flashcard" onclick="flipCard()">
+   <div class="q-num" id="fc-num">Вопрос 1</div>
+   <div class="q-title" id="fc-front">Загрузка...</div>
+   <div id="fc-back" class="hidden" style="width:100%; text-align:left; margin-top:10px;">
+     <div class="formula-box" id="fc-formula"></div>
+     <div class="answer-text" id="fc-answer"></div>
+   </div>
+   <div class="flashcard-hint" id="fc-hint">Нажмите, чтобы перевернуть</div>
+ </div>
+ <div style="display:flex; gap:8px;">
+   <button class="btn btn-outline" onclick="prevCard()">← Назад</button>
+   <button class="btn" style="background:var(--success);" onclick="markLearned()">Знаю ✓</button>
+   <button class="btn btn-outline" onclick="nextCard()">Далее →</button>
+ </div>
+</div>
+
+<!-- TAB 3: QUIZ -->
+<div id="tab-quiz" class="hidden">
+ <div class="card">
+   <div class="q-num" id="quiz-num">Тест</div>
+   <div class="q-title" id="quiz-q">Вопрос</div>
+   <div id="quiz-options"></div>
+   <button class="btn hidden" id="quiz-next-btn" onclick="nextQuiz()">Следующий вопрос</button>
+ </div>
+</div>
+
+<!-- TAB 4: MANAGE / IMPORT -->
+<div id="tab-manage" class="hidden">
+ <div class="card">
+   <div class="q-title">Добавить свой вопрос</div>
+   <input type="text" id="in-q" placeholder="Текст вопроса (например: Закон Кулона)">
+   <input type="text" id="in-f" placeholder="Формула (необязательно)">
+   <textarea id="in-a" rows="3" placeholder="Краткий ответ / формулировка"></textarea>
+   <button class="btn" onclick="addQuestion()">Добавить в список</button>
+ </div>
+ <div class="card">
+   <div class="q-title">Массовый импорт списком</div>
+   <p style="font-size:12px; color:var(--hint); margin-bottom:8px;">Вставьте вопросы (каждый с новой строки). Формат: Вопрос | Формула | Ответ</p>
+   <textarea id="in-bulk" rows="5" placeholder="1. Закон Ома | I = U / R | Сила тока прямо пропорциональна напряжению..."></textarea>
+   <button class="btn btn-outline" onclick="bulkImport()">Импортировать</button>
+   <button class="btn btn-outline" style="border-color:var(--danger); color:var(--danger); margin-top:12px;" onclick="resetDefault()">Сбросить к стандартным вопросам</button>
+ </div>
+</div>
+
+<script>
+ const tg = window.Telegram?.WebApp;
+ if (tg) { tg.ready(); tg.expand(); }
+
+ const defaultQuestions = [
+   { id: 1, q: "Закон Кулона и напряженность электростатического поля", f: "F = k·|q₁·q₂| / (ε·r²),  E = F / q = k·q / (ε·r²)", a: "Сила взаимодействия двух точечных неподвижных зарядов в вакууме прямо пропорциональна произведению модулей зарядов и обратно пропорциональна квадрату расстояния между ними. Вектор E направлен от «+» к «−».", learned: false },
+   { id: 2, q: "Потенциал электростатического поля. Связь E и φ", f: "φ = Wₚ / q = k·q / (ε·r),  E = -grad(φ)", a: "Потенциал — скалярная энергетическая характеристика поля, равная отношению потенциальной энергии заряда в данной точке к величине этого заряда.", learned: false },
+   { id: 3, q: "Электроемкость конденсатора. Энергия заряженного конденсатора", f: "C = q / U = ε·ε₀·S / d,  W = C·U² / 2 = q² / (2C)", a: "Электроемкость плоского конденсатора прямо пропорциональна площади пластин и диэлектрической проницаемости среды и обратно пропорциональна расстоянию между пластинами.", learned: false },
+   { id: 4, q: "Закон Ома для участка цепи и для полной цепи", f: "I = U / R,  I = ε / (R + r)", a: "Сила тока на участке цепи прямо пропорциональна напряжению и обратно пропорциональна сопротивлению. Для полной цепи — отношению ЭДС к полному сопротивлению (внешнему + внутреннему).", learned: false },
+   { id: 5, q: "Закон Джоуля — Ленца. Работа и мощность тока", f: "Q = I²·R·t,  A = I·U·t,  P = I·U = I²·R", a: "Количество теплоты, выделяемое проводником с током, прямо пропорционально квадрату силы тока, сопротивлению проводника и времени прохождения тока.", learned: false },
+   { id: 6, q: "Правила Кирхгофа для разветвленных цепей", f: "1) ΣIᵢ = 0,  2) ΣIᵢ·Rᵢ = Σεₖ", a: "1-е правило (узлов): алгебраическая сумма токов, сходящихся в узле, равна нулю. 2-е правило (контуров): в любом замкнутом контуре алгебраическая сумма падений напряжений равна алгебраической сумме ЭДС.", learned: false }
+ ];
+
+ let questions = JSON.parse(localStorage.getItem('phys_exam_q')) || defaultQuestions;
+ let currentCardIdx = 0;
+ let isFlipped = false;
+ let currentQuizIdx = 0;
+
+ function save() {
+   localStorage.setItem('phys_exam_q', JSON.stringify(questions));
+   updateBadge();
+ }
+
+ function updateBadge() {
+   const learnedCount = questions.filter(x => x.learned).length;
+   document.getElementById('progressBadge').innerText = `Выучено: ${learnedCount}/${questions.length}`;
+ }
+
+ function switchTab(tab) {
+   ['list', 'cards', 'quiz', 'manage'].forEach(t => {
+     document.getElementById('tab-' + t).classList.add('hidden');
+   });
+   document.querySelectorAll('.tab').forEach((el, idx) => {
+     el.classList.remove('active');
+     if (['list', 'cards', 'quiz', 'manage'][idx] === tab) el.classList.add('active');
+   });
+   document.getElementById('tab-' + tab).classList.remove('hidden');
+   if (tab === 'list') renderList();
+   if (tab === 'cards') renderCard();
+   if (tab === 'quiz') renderQuiz();
+ }
+
+ function renderList() {
+   const container = document.getElementById('tab-list');
+   container.innerHTML = '';
+   questions.forEach((item, idx) => {
+     const div = document.createElement('div');
+     div.className = 'card';
+     div.innerHTML = `
+       <div style="display:flex; justify-content:space-between;">
+         <div class="q-num">Вопрос №${idx + 1}</div>
+         <span style="font-size:12px; cursor:pointer; color:${item.learned ? 'var(--success)' : 'var(--hint)'}" onclick="toggleLearned(${idx})">
+           ${item.learned ? '✓ Выучено' : '○ Отметить'}
+         </span>
+       </div>
+       <div class="q-title">${item.q}</div>
+       ${item.f ? `<div class="formula-box">${item.f}</div>` : ''}
+       <div class="answer-text">${item.a}</div>
+     `;
+     container.appendChild(div);
+   });
+ }
+
+ function toggleLearned(idx) {
+   questions[idx].learned = !questions[idx].learned;
+   save();
+   renderList();
+ }
+
+ function renderCard() {
+   if (!questions.length) return;
+   const item = questions[currentCardIdx];
+   isFlipped = false;
+   document.getElementById('fc-num').innerText = `Карточка ${currentCardIdx + 1} из ${questions.length}`;
+   document.getElementById('fc-front').innerText = item.q;
+   document.getElementById('fc-formula').innerText = item.f || 'Без формулы';
+   document.getElementById('fc-formula').style.display = item.f ? 'block' : 'none';
+   document.getElementById('fc-answer').innerText = item.a;
+   document.getElementById('fc-back').classList.add('hidden');
+   document.getElementById('fc-hint').innerText = 'Нажмите, чтобы увидеть ответ';
+ }
+
+ function flipCard() {
+   isFlipped = !isFlipped;
+   document.getElementById('fc-back').classList.toggle('hidden', !isFlipped);
+   document.getElementById('fc-hint').innerText = isFlipped ? 'Нажмите, чтобы скрыть' : 'Нажмите, чтобы увидеть ответ';
+ }
+
+ function nextCard() {
+   currentCardIdx = (currentCardIdx + 1) % questions.length;
+   renderCard();
+ }
+
+ function prevCard() {
+   currentCardIdx = (currentCardIdx - 1 + questions.length) % questions.length;
+   renderCard();
+ }
+
+ function markLearned() {
+   questions[currentCardIdx].learned = true;
+   save();
+   nextCard();
+ }
+
+ function renderQuiz() {
+   if (questions.length < 2) {
+     document.getElementById('quiz-q').innerText = 'Добавьте минимум 2 вопроса для теста.';
+     return;
+   }
+   const qObj = questions[Math.floor(Math.random() * questions.length)];
+   document.getElementById('quiz-num').innerText = 'Проверка знаний';
+   document.getElementById('quiz-q').innerText = qObj.q;
+   document.getElementById('quiz-next-btn').classList.add('hidden');
+
+   let choices = [qObj];
+   while (choices.length < Math.min(4, questions.length)) {
+     const rand = questions[Math.floor(Math.random() * questions.length)];
+     if (!choices.includes(rand)) choices.push(rand);
+   }
+   choices.sort(() => Math.random() - 0.5);
+
+   const optContainer = document.getElementById('quiz-options');
+   optContainer.innerHTML = '';
+   choices.forEach(ch => {
+     const btn = document.createElement('div');
+     btn.className = 'option';
+     btn.innerText = (ch.f ? `[${ch.f}] ` : '') + ch.a;
+     btn.onclick = () => {
+       document.querySelectorAll('.option').forEach(o => o.style.pointerEvents = 'none');
+       if (ch.id === qObj.id) {
+         btn.classList.add('correct');
+       } else {
+         btn.classList.add('wrong');
+       }
+       document.getElementById('quiz-next-btn').classList.remove('hidden');
+     };
+     optContainer.appendChild(btn);
+   });
+ }
+
+ function nextQuiz() { renderQuiz(); }
+
+ function addQuestion() {
+   const q = document.getElementById('in-q').value.trim();
+   const f = document.getElementById('in-f').value.trim();
+   const a = document.getElementById('in-a').value.trim();
+   if (!q || !a) return alert('Введите вопрос и ответ');
+   questions.push({ id: Date.now(), q, f, a, learned: false });
+   save();
+   document.getElementById('in-q').value = '';
+   document.getElementById('in-f').value = '';
+   document.getElementById('in-a').value = '';
+   switchTab('list');
+ }
+
+ function bulkImport() {
+   const lines = document.getElementById('in-bulk').value.split('\n');
+   let added = 0;
+   lines.forEach(line => {
+     const parts = line.split('|').map(s => s.trim());
+     if (parts[0]) {
+       questions.push({
+         id: Date.now() + Math.random(),
+         q: parts[0],
+         f: parts[2] ? parts[1] : '',
+         a: parts[2] ? parts[2] : (parts[1] || 'Ответ не указан'),
+         learned: false
+       });
+       added++;
+     }
+   });
+   if (added > 0) {
+     save();
+     document.getElementById('in-bulk').value = '';
+     switchTab('list');
+   }
+ }
+
+ function resetDefault() {
+   questions = JSON.parse(JSON.stringify(defaultQuestions));
+   save();
+   switchTab('list');
+ }
+
+ updateBadge();
+ renderList();
+</script>
+</body>
+</html>
